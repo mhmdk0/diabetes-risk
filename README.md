@@ -33,7 +33,7 @@ ct.yml (manual: v1/v2/v3 or rollback) ──► MLflow registry (EC2) ──┘
 
 | Path | Contents |
 | --- | --- |
-| `app/` | FastAPI service: form, `/predict`, `/model-info`, `/ready`, `/health`, `/metrics` |
+| `app/` | FastAPI service: web UI (presets, risk bar, top drivers, what-if), `/predict`, `/predict/explain`, `/model-info`, `/ready`, `/health`, `/metrics` |
 | `ml/` | Data contract, dataset builder, validation, models, quality gates, registry, CT pipeline |
 | `data/*.dvc` | DVC pointers to dataset versions v1 and v2 (the CSVs live on Azure Blob) |
 | `tests/` | pytest suite (fixtures and a throwaway SQLite registry; no credentials needed) |
@@ -82,7 +82,8 @@ curl -s -X POST https://app.16-192-222-140.sslip.io/predict \
 ```
 
 The response has `probability`, `risk_band` (low < 0.2 ≤ medium < 0.5 ≤ high), `model_name` and
-`model_version`. Out-of-range or missing answers return 422.
+`model_version` (`POST /predict/explain` also returns `baseline_probability` and `top_drivers`).
+Out-of-range or missing answers return 422.
 
 ## More documentation
 
