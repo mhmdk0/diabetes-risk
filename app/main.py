@@ -14,9 +14,11 @@ from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.templating import Jinja2Templates
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Gauge, Histogram, generate_latest
 
+from app.explainer import explain_prediction
 from app.logging_setup import configure_logging
 from app.model_loader import ModelState, load_until_ready
-from app.schemas import PatientAnswers, Prediction, risk_band
+from app.presets import SAMPLE_PRESETS
+from app.schemas import ExplainedPrediction, FeatureDriver, PatientAnswers, Prediction, risk_band
 from ml.schema import FEATURES
 
 log = configure_logging()
@@ -64,7 +66,7 @@ def create_app(state=None, load_model=True):
 
     @app.get("/", response_class=HTMLResponse)
     def index(request: Request):
-        return templates.TemplateResponse(request, "index.html")
+        return templates.TemplateResponse(request, "index.html", {"presets": SAMPLE_PRESETS})
 
     @app.get("/health")
     def health():
@@ -82,6 +84,22 @@ def create_app(state=None, load_model=True):
             return JSONResponse({"status": "loading", "error": state.error}, status_code=503)
         return {**state.info, "app_git_sha": os.getenv("APP_GIT_SHA", "unknown")}
 
+    def _finalize_prediction(probability, started, *, count_metric=True, event="prediction_made"):
+        band = risk_band(probability)
+        version = state.info["model_version"]
+        if count_metric:
+            PREDICTIONS.labels(band, version).inc()
+        # Log a summary only: never the raw answers.
+        log.info(
+            event,
+            model_version=version,
+            probability=round(probability, 4),
+            risk_band=band,
+            n_features=len(FEATURES),
+            latency_ms=round((time.perf_counter() - started) * 1000, 2),
+        )
+        return band, version
+
     @app.post("/predict", response_model=Prediction)
     def predict(answers: PatientAnswers):
         if not state.ready:
@@ -89,15 +107,31 @@ def create_app(state=None, load_model=True):
         started = time.perf_counter()
         frame = pd.DataFrame([answers.model_dump()]).loc[:, list(FEATURES)]
         probability = float(state.model.predict_proba(frame)[0, 1])
-        band = risk_band(probability)
-        version = state.info["model_version"]
-        PREDICTIONS.labels(band, version).inc()
-        # Log a summary only: never the raw answers.
-        log.info("prediction_made", model_version=version, probability=round(probability, 4),
-                 risk_band=band, n_features=len(FEATURES),
-                 latency_ms=round((time.perf_counter() - started) * 1000, 2))
+        band, version = _finalize_prediction(probability, started)
         return Prediction(probability=probability, risk_band=band,
                           model_name=state.info["model_name"], model_version=version)
+
+    @app.post("/predict/explain", response_model=ExplainedPrediction)
+    def predict_explain(answers: PatientAnswers, request: Request):
+        if not state.ready:
+            return JSONResponse({"error": "Model is loading, retry shortly"}, status_code=503)
+        started = time.perf_counter()
+        is_what_if = request.headers.get("X-What-If") == "1"
+        probability, baseline_probability, drivers = explain_prediction(state.model, answers.model_dump())
+        band, version = _finalize_prediction(
+            probability,
+            started,
+            count_metric=not is_what_if,
+            event="what_if_simulated" if is_what_if else "prediction_explained",
+        )
+        return ExplainedPrediction(
+            probability=probability,
+            risk_band=band,
+            model_name=state.info["model_name"],
+            model_version=version,
+            baseline_probability=baseline_probability,
+            top_drivers=[FeatureDriver(**driver) for driver in drivers],
+        )
 
     @app.get("/metrics")
     def metrics():
