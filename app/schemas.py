@@ -1,5 +1,7 @@
 """Request and response models. Ranges come from the shared data contract in ml/schema.py."""
 
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field, create_model
 
 from ml.schema import FEATURES, limits
@@ -23,3 +25,17 @@ class Prediction(BaseModel):
     risk_band: str
     model_name: str
     model_version: str
+
+
+class FeatureDriver(BaseModel):
+    feature: str
+    label: str
+    value: int
+    display_value: str
+    impact: float
+    direction: Literal["increases", "decreases"]
+
+
+class ExplainedPrediction(Prediction):
+    baseline_probability: float
+    top_drivers: list[FeatureDriver]

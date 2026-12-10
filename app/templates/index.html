@@ -6,27 +6,88 @@
   <title>Diabetes Risk Checker</title>
   <style>
     :root { --ink: #1d2433; --muted: #5b6475; --line: #d8dde6; --bg: #f6f7f9; --card: #fff;
-            --accent: #2563eb; --low: #15803d; --medium: #b45309; --high: #b91c1c; }
+            --accent: #2563eb; --accent-soft: #eff6ff; --low: #15803d; --low-bg: #dcfce7;
+            --medium: #b45309; --medium-bg: #fef3c7; --high: #b91c1c; --high-bg: #fee2e2; }
     * { box-sizing: border-box; }
     body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--bg); }
-    main { max-width: 880px; margin: 0 auto; padding: 24px 16px 48px; }
+    main { max-width: 900px; margin: 0 auto; padding: 24px 16px 48px; }
     h1 { margin: 0 0 4px; font-size: 26px; }
-    .lead { margin: 0 0 20px; color: var(--muted); }
-    .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 20px; margin-bottom: 16px; }
     h2 { font-size: 16px; margin: 0 0 12px; }
+    h3 { font-size: 15px; margin: 0 0 6px; }
+    .lead { margin: 0 0 18px; color: var(--muted); }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 20px; margin-bottom: 16px; }
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px 20px; }
     label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
-    label.check { flex-direction: row; align-items: center; gap: 8px; }
+    label.check { flex-direction: row; align-items: center; gap: 8px; cursor: pointer; }
     input[type=number], select { padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px; font: inherit; background: #fff; }
+    input.invalid, select.invalid { border-color: var(--high); background: #fff5f5; }
     button { background: var(--accent); color: #fff; border: 0; border-radius: 8px; padding: 10px 20px; font: inherit; font-weight: 600; cursor: pointer; }
     button:disabled { opacity: .6; cursor: wait; }
+    button.secondary { background: #fff; color: var(--ink); border: 1px solid var(--line); padding: 7px 13px; font-size: 14px; font-weight: 500; }
+    button.secondary:hover { background: var(--bg); }
+    button.preset-high { border-color: #fca5a5; color: var(--high); background: #fff5f5; }
+    button.preset-high:hover { background: var(--high-bg); }
+    button.preset-low { border-color: #86efac; color: var(--low); background: #f0fdf4; }
+    button.preset-low:hover { background: var(--low-bg); }
+    .preset-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 18px; }
+    .preset-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .pill { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--bg); color: var(--muted); border: 1px solid var(--line); }
+    .pill.low { background: var(--low-bg); color: var(--low); border-color: #86efac; }
+    .pill.medium { background: var(--medium-bg); color: var(--medium); border-color: #fcd34d; }
+    .pill.high { background: var(--high-bg); color: var(--high); border-color: #fca5a5; }
     #result { display: none; }
-    .prob { font-size: 34px; font-weight: 700; }
+    .result-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+    .prob { font-size: 36px; font-weight: 700; line-height: 1.1; }
     .band { font-weight: 700; text-transform: uppercase; }
     .band.low { color: var(--low); } .band.medium { color: var(--medium); } .band.high { color: var(--high); }
     .meta { color: var(--muted); font-size: 13px; }
-    .error { color: var(--high); }
-    footer { color: var(--muted); font-size: 13px; }
+    .error { color: var(--high); font-weight: 500; }
+
+    /* Color-segmented risk bar */
+    .risk-gauge { margin: 14px 0 20px; }
+    .gauge-track { position: relative; display: flex; height: 18px; border-radius: 999px; overflow: visible; border: 1px solid var(--line); background: #fff; }
+    .seg-low { width: 20%; background: #22c55e; border-radius: 999px 0 0 999px; opacity: .82; }
+    .seg-medium { width: 30%; background: #f59e0b; opacity: .82; }
+    .seg-high { width: 50%; background: #ef4444; border-radius: 0 999px 999px 0; opacity: .82; }
+    .gauge-baseline { position: absolute; top: -4px; bottom: -4px; width: 2px; border-left: 2px dashed #334155; transform: translateX(-1px); pointer-events: none; }
+    .gauge-ghost { position: absolute; top: -5px; bottom: -5px; width: 4px; background: rgba(29, 36, 51, 0.35); border-radius: 2px; transform: translateX(-50%); display: none; pointer-events: none; }
+    .gauge-marker { position: absolute; top: -6px; width: 14px; height: 28px; transform: translateX(-50%); pointer-events: none; transition: left 180ms ease; }
+    .gauge-marker::before { content: ""; display: block; width: 4px; height: 28px; margin: 0 auto; background: var(--ink); border: 1.5px solid #fff; border-radius: 3px; box-shadow: 0 1px 4px rgba(0,0,0,.35); }
+    .gauge-ticks { position: relative; height: 20px; margin-top: 4px; font-size: 12px; color: var(--muted); }
+    .gauge-ticks span { position: absolute; transform: translateX(-50%); }
+    .gauge-ticks span:first-child { left: 0%; transform: none; }
+    .gauge-ticks span:nth-child(2) { left: 20%; }
+    .gauge-ticks span:nth-child(3) { left: 50%; }
+    .gauge-ticks span:last-child { right: 0%; transform: none; }
+    .gauge-legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+    /* Top drivers */
+    .section-divider { border-top: 1px solid var(--line); padding-top: 16px; margin-top: 18px; }
+    .driver-list { display: flex; flex-direction: column; gap: 9px; margin-top: 10px; }
+    .driver-row { display: grid; grid-template-columns: minmax(170px, 1.3fr) 1fr auto; align-items: center; gap: 10px; font-size: 14px; }
+    .driver-name strong { font-weight: 600; }
+    .driver-val { color: var(--muted); font-size: 13px; margin-left: 4px; }
+    .driver-bar-wrap { height: 10px; background: var(--bg); border-radius: 999px; overflow: hidden; border: 1px solid #e5e7eb; }
+    .driver-bar { height: 100%; border-radius: 999px; transition: width 180ms ease; }
+    .driver-bar.up { background: #ef4444; }
+    .driver-bar.down { background: #16a34a; }
+    .driver-impact { min-width: 78px; text-align: right; font-weight: 600; font-size: 13px; font-variant-numeric: tabular-nums; }
+    .driver-impact.up { color: var(--high); }
+    .driver-impact.down { color: var(--low); }
+
+    /* What-if panel */
+    .whatif-box { background: #f8fafc; border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; margin-top: 10px; }
+    .whatif-compare { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid var(--line); }
+    .whatif-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px 18px; align-items: center; }
+    .range-head { display: flex; justify-content: space-between; font-size: 14px; }
+    input[type=range] { width: 100%; accent-color: var(--accent); }
+    .whatif-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    footer { color: var(--muted); font-size: 13px; margin-top: 12px; }
+
+    @media (max-width: 600px) {
+      .driver-row { grid-template-columns: 1fr auto; }
+      .driver-bar-wrap { grid-column: 1 / -1; order: 3; }
+    }
   </style>
 </head>
 <body>
@@ -34,6 +95,84 @@
   <h1>Diabetes Risk Checker</h1>
   <p class="lead">Answer 21 health questions to estimate the probability of diabetes or prediabetes.
     <span class="meta" id="version-badge">Model: loading…</span></p>
+
+  <section class="card preset-bar" aria-label="Quick examples">
+    <div class="preset-actions">
+      <button type="button" class="secondary preset-high" id="preset-high">Try High-Risk Example</button>
+      <button type="button" class="secondary preset-low" id="preset-low">Try Low-Risk Example</button>
+      <button type="button" class="secondary" id="preset-reset">Reset Defaults</button>
+    </div>
+    <span class="pill" id="preset-status">Custom answers</span>
+  </section>
+
+  <section class="card" id="result" aria-live="polite">
+    <div class="result-head">
+      <div>
+        <div class="prob" id="prob"></div>
+        <div>Risk band: <span class="band" id="band"></span></div>
+      </div>
+      <div class="meta" id="served-by"></div>
+    </div>
+
+    <div class="risk-gauge">
+      <div class="gauge-track" aria-hidden="true">
+        <div class="seg-low"></div>
+        <div class="seg-medium"></div>
+        <div class="seg-high"></div>
+        <div class="gauge-baseline" id="baseline-marker" title="Survey reference average"></div>
+        <div class="gauge-ghost" id="baseline-result-marker" title="Original submitted prediction"></div>
+        <div class="gauge-marker" id="risk-marker"></div>
+      </div>
+      <div class="gauge-ticks" aria-hidden="true">
+        <span>0%</span><span>20%</span><span>50%</span><span>100%</span>
+      </div>
+      <div class="gauge-legend">
+        <span>Bands: Low &lt; 20% ≤ Medium &lt; 50% ≤ High</span>
+        <span id="baseline-note"></span>
+      </div>
+    </div>
+
+    <div class="section-divider">
+      <h3>Top drivers behind this result</h3>
+      <div class="meta">Estimated percentage-point impact relative to a representative survey background.</div>
+      <div class="driver-list" id="drivers-list"></div>
+    </div>
+
+    <div class="section-divider">
+      <h3>Explore "What-If" changes</h3>
+      <div class="meta">Toggle modifiable factors below to see how changes affect your predicted risk without altering the main form.</div>
+      <div class="whatif-box">
+        <div class="whatif-compare">
+          <div id="whatif-comparison-text" class="meta">Adjust a toggle or slider to simulate a change.</div>
+          <span class="pill" id="whatif-delta-pill">Unchanged</span>
+        </div>
+        <div class="whatif-controls">
+          <label>
+            <span class="range-head"><span>BMI</span><strong id="wi-BMI-val">27</strong></span>
+            <input type="range" id="wi-BMI" min="10" max="100" step="1" value="27">
+          </label>
+          <label>General health
+            <select id="wi-GenHlth">
+              <option value="1">Excellent</option><option value="2">Very good</option>
+              <option value="3">Good</option><option value="4">Fair</option><option value="5">Poor</option>
+            </select>
+          </label>
+          <label class="check"><input type="checkbox" id="wi-PhysActivity"> Physical activity (30 days)</label>
+          <label class="check"><input type="checkbox" id="wi-HighBP"> High blood pressure</label>
+          <label class="check"><input type="checkbox" id="wi-HighChol"> High cholesterol</label>
+          <label class="check"><input type="checkbox" id="wi-Smoker"> Smoked 100+ cigarettes</label>
+          <label class="check"><input type="checkbox" id="wi-Fruits"> Daily fruit</label>
+          <label class="check"><input type="checkbox" id="wi-Veggies"> Daily vegetables</label>
+        </div>
+        <div class="whatif-actions">
+          <button type="button" class="secondary" id="wi-reset">Reset What-If</button>
+          <button type="button" class="secondary" id="wi-apply">Apply to main form</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <p class="error" id="error" role="alert"></p>
 
   <form id="form">
     <section class="card">
@@ -109,54 +248,303 @@
     <p><button type="submit" id="submit">Estimate my risk</button></p>
   </form>
 
-  <section class="card" id="result" aria-live="polite">
-    <h2>Result</h2>
-    <div class="prob" id="prob"></div>
-    <div>Risk band: <span class="band" id="band"></span></div>
-    <div class="meta" id="served-by"></div>
-  </section>
-  <p class="error" id="error" role="alert"></p>
-
   <footer>Course project demo, not medical advice. Model trained on the CDC BRFSS survey
     (UCI CDC Diabetes Health Indicators). Bands: low &lt; 20% ≤ medium &lt; 50% ≤ high.</footer>
 </main>
 <script>
+  const PRESETS = {{ (presets or {}) | tojson }};
+  const WHAT_IF_FIELDS = ["BMI", "GenHlth", "PhysActivity", "HighBP", "HighChol", "Smoker", "Fruits", "Veggies"];
+
   const form = document.getElementById("form");
   const errorBox = document.getElementById("error");
+  const resultBox = document.getElementById("result");
+  const presetStatus = document.getElementById("preset-status");
 
-  fetch("/model-info").then(r => r.ok ? r.json() : null).then(info => {
-    document.getElementById("version-badge").textContent = info
-      ? `Model: ${info.model_name} v${info.model_version}` : "Model: still loading";
-  });
+  let baselineAnswers = null;
+  let baselineResult = null;
+  let requestSeq = 0;
+  let whatIfTimer = null;
 
-  form.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    errorBox.textContent = "";
+  function readFormValues() {
     const body = {};
     for (const el of form.elements) {
       if (!el.name) continue;
       body[el.name] = el.type === "checkbox" ? (el.checked ? 1 : 0) : Number(el.value);
     }
+    return body;
+  }
+
+  function writeFormValues(values) {
+    for (const el of form.elements) {
+      if (!el.name || !(el.name in values)) continue;
+      if (el.type === "checkbox") {
+        el.checked = Boolean(values[el.name]);
+      } else {
+        el.value = String(values[el.name]);
+      }
+    }
+  }
+
+  const DEFAULT_VALUES = readFormValues();
+
+  function setPresetStatus(label, bandClass = "") {
+    presetStatus.textContent = label;
+    presetStatus.className = bandClass ? `pill ${bandClass}` : "pill";
+  }
+
+  function clearInvalidMarks() {
+    for (const el of form.elements) {
+      el.classList.remove("invalid");
+    }
+  }
+
+  function formatApiError(data) {
+    if (typeof data.error === "string") return data.error;
+    if (Array.isArray(data.detail)) {
+      const parts = [];
+      for (const item of data.detail) {
+        const field = Array.isArray(item.loc) ? item.loc[item.loc.length - 1] : null;
+        if (field && form.elements[field]) {
+          form.elements[field].classList.add("invalid");
+        }
+        parts.push(field ? `${field}: ${item.msg}` : item.msg);
+      }
+      if (parts.length) return parts.join(" | ");
+    }
+    return "Please check the highlighted values.";
+  }
+
+  function syncWhatIfControls(values) {
+    for (const field of WHAT_IF_FIELDS) {
+      const el = document.getElementById(`wi-${field}`);
+      if (!el) continue;
+      if (el.type === "checkbox") {
+        el.checked = Boolean(values[field]);
+      } else {
+        el.value = String(values[field]);
+      }
+    }
+    document.getElementById("wi-BMI-val").textContent = String(values.BMI);
+  }
+
+  function readWhatIfAnswers() {
+    const answers = { ...baselineAnswers };
+    for (const field of WHAT_IF_FIELDS) {
+      const el = document.getElementById(`wi-${field}`);
+      if (!el) continue;
+      answers[field] = el.type === "checkbox" ? (el.checked ? 1 : 0) : Number(el.value);
+    }
+    return answers;
+  }
+
+  function renderDrivers(drivers) {
+    const list = document.getElementById("drivers-list");
+    list.replaceChildren();
+    if (!drivers || !drivers.length) {
+      const empty = document.createElement("div");
+      empty.className = "meta";
+      empty.textContent = "All answers align closely with the reference background.";
+      list.appendChild(empty);
+      return;
+    }
+    const maxAbs = Math.max(...drivers.map(d => Math.abs(d.impact)), 0.001);
+    for (const d of drivers) {
+      const row = document.createElement("div");
+      row.className = "driver-row";
+
+      const nameEl = document.createElement("div");
+      nameEl.className = "driver-name";
+      const strong = document.createElement("strong");
+      strong.textContent = d.label;
+      const valSpan = document.createElement("span");
+      valSpan.className = "driver-val";
+      valSpan.textContent = `(${d.display_value})`;
+      nameEl.append(strong, valSpan);
+
+      const barWrap = document.createElement("div");
+      barWrap.className = "driver-bar-wrap";
+      const bar = document.createElement("div");
+      const isUp = d.direction === "increases";
+      bar.className = `driver-bar ${isUp ? "up" : "down"}`;
+      bar.style.width = `${Math.max(4, (Math.abs(d.impact) / maxAbs) * 100).toFixed(1)}%`;
+      barWrap.appendChild(bar);
+
+      const impactEl = document.createElement("div");
+      impactEl.className = `driver-impact ${isUp ? "up" : "down"}`;
+      const pts = (d.impact * 100).toFixed(1);
+      impactEl.textContent = `${d.impact >= 0 ? "+" : ""}${pts} pts`;
+
+      row.append(nameEl, barWrap, impactEl);
+      list.appendChild(row);
+    }
+  }
+
+  function renderWhatIfSummary(currentData) {
+    const summaryEl = document.getElementById("whatif-comparison-text");
+    const deltaPill = document.getElementById("whatif-delta-pill");
+    const ghostMarker = document.getElementById("baseline-result-marker");
+    if (!baselineResult) return;
+
+    const basePct = (baselineResult.probability * 100).toFixed(1);
+    const curPct = (currentData.probability * 100).toFixed(1);
+    const diffPts = (currentData.probability - baselineResult.probability) * 100;
+
+    if (Math.abs(diffPts) < 0.05 && currentData.risk_band === baselineResult.risk_band) {
+      summaryEl.textContent = "Adjust a toggle or slider to simulate a change.";
+      deltaPill.textContent = "Unchanged";
+      deltaPill.className = "pill";
+      ghostMarker.style.display = "none";
+      return;
+    }
+
+    summaryEl.textContent =
+      `Original: ${basePct}% (${baselineResult.risk_band.toUpperCase()}) → What-If: ${curPct}% (${currentData.risk_band.toUpperCase()})`;
+    const sign = diffPts > 0 ? "+" : "";
+    deltaPill.textContent = `${sign}${diffPts.toFixed(1)} pts`;
+    deltaPill.className = diffPts < -0.05 ? "pill low" : diffPts > 0.05 ? "pill high" : "pill";
+    ghostMarker.style.left = `${Math.min(99.5, Math.max(0.5, baselineResult.probability * 100)).toFixed(2)}%`;
+    ghostMarker.style.display = "block";
+  }
+
+  function renderResult(data, { isWhatIf }) {
+    document.getElementById("prob").textContent = `${(data.probability * 100).toFixed(1)}%`;
+    const band = document.getElementById("band");
+    band.textContent = data.risk_band;
+    band.className = `band ${data.risk_band}`;
+    document.getElementById("served-by").textContent =
+      `Served by ${data.model_name} version ${data.model_version}`;
+
+    const pct = Math.min(99.5, Math.max(0.5, data.probability * 100));
+    document.getElementById("risk-marker").style.left = `${pct.toFixed(2)}%`;
+
+    const basePct = Math.min(99.5, Math.max(0.5, data.baseline_probability * 100));
+    document.getElementById("baseline-marker").style.left = `${basePct.toFixed(2)}%`;
+    document.getElementById("baseline-note").textContent =
+      `Dashed line: survey reference avg (${(data.baseline_probability * 100).toFixed(1)}%)`;
+
+    renderDrivers(data.top_drivers);
+    renderWhatIfSummary(data);
+    if (!isWhatIf) {
+      resultBox.style.display = "block";
+    }
+  }
+
+  async function runPrediction(body, { isWhatIf = false } = {}) {
+    const seq = ++requestSeq;
+    errorBox.textContent = "";
+    clearInvalidMarks();
     const button = document.getElementById("submit");
-    button.disabled = true;
+    if (!isWhatIf) button.disabled = true;
+
     try {
-      const res = await fetch("/predict", {
-        method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body),
+      const headers = { "Content-Type": "application/json" };
+      if (isWhatIf) headers["X-What-If"] = "1";
+      const res = await fetch("/predict/explain", {
+        method: "POST",
+        headers,
+        body: JSON.stringify(body),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Please check the highlighted values.");
-      document.getElementById("prob").textContent = `${(data.probability * 100).toFixed(1)}%`;
-      const band = document.getElementById("band");
-      band.textContent = data.risk_band;
-      band.className = `band ${data.risk_band}`;
-      document.getElementById("served-by").textContent =
-        `Served by ${data.model_name} version ${data.model_version}`;
-      document.getElementById("result").style.display = "block";
+      if (seq !== requestSeq) return;
+      if (!res.ok) throw new Error(formatApiError(data));
+
+      if (!isWhatIf) {
+        baselineAnswers = { ...body };
+        baselineResult = data;
+        syncWhatIfControls(body);
+      }
+      renderResult(data, { isWhatIf });
     } catch (err) {
-      errorBox.textContent = err.message;
+      if (seq === requestSeq) {
+        errorBox.textContent = err.message;
+      }
     } finally {
-      button.disabled = false;
+      if (!isWhatIf) button.disabled = false;
     }
+  }
+
+  function pollModelInfo() {
+    fetch("/model-info")
+      .then(r => (r.ok ? r.json() : null))
+      .then(info => {
+        if (info) {
+          document.getElementById("version-badge").textContent =
+            `Model: ${info.model_name} v${info.model_version}`;
+          return;
+        }
+        document.getElementById("version-badge").textContent = "Model: still loading…";
+        setTimeout(pollModelInfo, 3000);
+      })
+      .catch(() => {
+        document.getElementById("version-badge").textContent = "Model: waiting for service…";
+        setTimeout(pollModelInfo, 3000);
+      });
+  }
+  pollModelInfo();
+
+  form.addEventListener("input", () => setPresetStatus("Custom answers"));
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    runPrediction(readFormValues(), { isWhatIf: false });
+  });
+
+  document.getElementById("preset-high").addEventListener("click", () => {
+    if (!PRESETS.high_risk) return;
+    writeFormValues(PRESETS.high_risk);
+    setPresetStatus("High-risk sample", "high");
+    runPrediction(readFormValues(), { isWhatIf: false });
+  });
+
+  document.getElementById("preset-low").addEventListener("click", () => {
+    if (!PRESETS.low_risk) return;
+    writeFormValues(PRESETS.low_risk);
+    setPresetStatus("Low-risk sample", "low");
+    runPrediction(readFormValues(), { isWhatIf: false });
+  });
+
+  document.getElementById("preset-reset").addEventListener("click", () => {
+    clearTimeout(whatIfTimer);
+    ++requestSeq;
+    writeFormValues(DEFAULT_VALUES);
+    setPresetStatus("Default answers");
+    errorBox.textContent = "";
+    clearInvalidMarks();
+    resultBox.style.display = "none";
+    baselineAnswers = null;
+    baselineResult = null;
+  });
+
+  for (const field of WHAT_IF_FIELDS) {
+    const el = document.getElementById(`wi-${field}`);
+    if (!el) continue;
+    const eventName = el.type === "range" ? "input" : "change";
+    el.addEventListener(eventName, () => {
+      if (!baselineAnswers) return;
+      if (field === "BMI") {
+        document.getElementById("wi-BMI-val").textContent = el.value;
+      }
+      clearTimeout(whatIfTimer);
+      const delay = el.type === "range" ? 120 : 0;
+      whatIfTimer = setTimeout(() => {
+        runPrediction(readWhatIfAnswers(), { isWhatIf: true });
+      }, delay);
+    });
+  }
+
+  document.getElementById("wi-reset").addEventListener("click", () => {
+    if (!baselineAnswers || !baselineResult) return;
+    clearTimeout(whatIfTimer);
+    ++requestSeq;
+    syncWhatIfControls(baselineAnswers);
+    renderResult(baselineResult, { isWhatIf: true });
+  });
+
+  document.getElementById("wi-apply").addEventListener("click", () => {
+    if (!baselineAnswers) return;
+    const updated = readWhatIfAnswers();
+    writeFormValues(updated);
+    setPresetStatus("Custom answers (from What-If)");
+    runPrediction(updated, { isWhatIf: false });
   });
 </script>
 </body>
