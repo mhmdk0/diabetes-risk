@@ -16,6 +16,7 @@ a ROC-AUC of 0.5. Average precision and the positive rate are logged alongside f
 | --- | --- | --- |
 | v1 (baseline) | `StandardScaler` + `LogisticRegression` | C = 1.0, max_iter = 1000 |
 | v2 (candidate) | `HistGradientBoostingClassifier` | max_iter = 300, learning_rate = 0.05, max_leaf_nodes = 31, random_state = 42 |
+| v3 (candidate) | `clinical_ensemble` (11 engineered clinical/socioeconomic features + soft `VotingClassifier`: 2 regularized HGBs + scaled `MLPClassifier`) | weights = (0.45, 0.35, 0.20); HGB balanced (350 trees, lr 0.03, 31 leaves, l2 2.0, max_features 0.8), HGB deep (400 trees, lr 0.025, 63 leaves, l2 8.0, max_features 0.7), MLP (64, 32), alpha 0.01 |
 
 ## Quality gates
 
@@ -44,6 +45,9 @@ saw them, and the v2 candidate is trained without them.
 - The candidate is expected to gain about +0.006. More data alone barely helps logistic
   regression (+0.0003), so the gain comes from the model change. A margin of 0.003, half the
   expected gain, accepts a real improvement and rejects noise.
+- For the v2 → v3 release (150,000 rows + `clinical_ensemble`), `python -m ml.dry_run --transition v2-to-v3`
+  evaluates v2 vs v3 on a 10,000-row validation slice drawn from the 50,000 rows v3 adds, again
+  without reading `evaluation.csv`. The quality gates stay fixed beforehand.
 
 ## Runs and decisions
 

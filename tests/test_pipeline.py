@@ -6,6 +6,8 @@ import json
 from mlflow import MlflowClient
 
 from ml import pipeline, policy
+from ml.model import features
+from ml.registry import get_champion, load_version
 from tests.synthetic import synthetic_frame
 
 
@@ -44,3 +46,27 @@ def test_bootstrap_reject_and_rollback(local_registry, tmp_path, monkeypatch):
 
     code, decision = run(rollback="1")
     assert code == 0 and decision["decision"] == "rollback_unchanged"
+
+
+def test_v3_promotion_registers_and_loads_clinical_ensemble(local_registry, tmp_path, monkeypatch):
+    write_release(tmp_path / "data", "v1", 400, seed=1)
+    write_release(tmp_path / "data", "v3", 600, seed=3)
+    monkeypatch.setenv("DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setattr(policy, "MIN_ROC_AUC", 0.6)
+
+    code, decision = run(dataset_version="v1")
+    assert code == 0 and decision["decision"] == "bootstrapped" and decision["champion_after"] == "1"
+
+    monkeypatch.setattr(policy, "MIN_ROC_AUC_IMPROVEMENT", -1.0)
+    code, decision = run(dataset_version="v3")
+    assert code == 0
+    assert decision["decision"] == "promoted"
+    assert decision["model_kind"] == "clinical_ensemble"
+    assert decision["dataset_version"] == "v3"
+    assert decision["champion_before"] == "1" and decision["champion_after"] == "2"
+
+    champion = get_champion(MlflowClient(), "diabetes-risk-test")
+    assert champion is not None and str(champion.version) == "2"
+    loaded = load_version(champion)
+    probs = loaded.predict_proba(features(synthetic_frame(rows=10, seed=5)))[:, 1]
+    assert probs.shape == (10,) and ((probs >= 0.0) & (probs <= 1.0)).all()
