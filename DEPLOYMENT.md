@@ -71,7 +71,7 @@ curl -s https://app.16-192-222-140.sslip.io/model-info
 
 ## Change or roll back the model
 
-- **New data:** Actions → **Continuous training** → `operation=pipeline`, `dataset_version=v2`.
+- **New data:** Actions → **Continuous training** → `operation=pipeline`, `dataset_version=v2` (or `v3`).
 - **Rollback:** Actions → **Continuous training** → `operation=rollback`, `rollback_version=<N>`.
   The pipeline refuses versions that do not exist or were never approved, without moving the alias.
 - By hand: `python -m ml.pipeline --rollback <N>` with the MLflow variables set, then
