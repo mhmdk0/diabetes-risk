@@ -24,15 +24,18 @@ The survey has no time order, so data arriving in batches is simulated reproduci
 1. Shuffle the snapshot with seed 42 and number the rows `source_row` 1…253,680 in that order
    (the UCI `ID` column is dropped).
 2. **Evaluation set** = the last 30,000 rows (`source_row` 223,681–253,680). The identical file is
-   in v1 and v2, so champion and candidate are always scored on the same observations.
+   in v1, v2 and v3, so champion and candidate are always scored on the same observations.
 3. **v1** `train.csv` = rows 1–20,000: the first usable batch, for the baseline.
 4. **v2** `train.csv` = rows 1–100,000: v1 plus 80,000 newly labelled observations. This is the
    documented change that triggers retraining.
+5. **v3** `train.csv` = rows 1–150,000: v2 plus 50,000 newly labelled observations, paired with the
+   `clinical_ensemble` candidate model.
 
 | Version | train.csv | evaluation.csv | Positive rate (train / eval) |
 | --- | --- | --- | --- |
 | v1 | 20,000 rows, md5 `21929cc9e8cbbf1b4921b6850070c743` | 30,000 rows, md5 `00ebfd4dcf4d5fd9a945aa439f1bffb2` | 0.138 / 0.139 |
 | v2 | 100,000 rows, md5 `658c87fadd104eff9f3ed956a443df83` | same file, md5 `00ebfd4dcf4d5fd9a945aa439f1bffb2` | 0.138 / 0.139 |
+| v3 | 150,000 rows, md5 `70ed6ef27e76f46b4f689e09bf02b293` | same file, md5 `00ebfd4dcf4d5fd9a945aa439f1bffb2` | 0.139 / 0.139 |
 
 ## Split design
 
@@ -54,8 +57,9 @@ is stored only in `.dvc/config.local` (git-ignored) and the `AZURE_SAS_TOKEN` Gi
 | --- | --- | --- | --- | --- |
 | v1 | `data/v1.dvc` | `ecb9c98de4625a67c50dd3bd4ab8acdf.dir` | `81f3efe` | `data-v1` |
 | v2 | `data/v2.dvc` | `f0be5824f0b2d703dff36366f87db1b3.dir` | `81f3efe` | `data-v2` |
+| v3 | `data/v3.dvc` | `<fill from data/v3.dvc>` | `<commit after dvc add>` | `data-v3` |
 
-Both versions were published in the same commit; each tag marks the commit whose pointer
+Versions v1 and v2 were published in `81f3efe`; each tag marks the commit whose pointer
 identifies that version. Every CT run also logs the per-file DVC md5 of the files it used
 (`dvc_train_md5`, `dvc_evaluation_md5`) to MLflow and uploads the `.dvc` manifests as artifacts.
 
@@ -63,6 +67,6 @@ Reproduce:
 
 ```bash
 dvc remote modify --local azure sas_token "<token>"
-dvc pull data/v2.dvc          # or check out tag data-v1 and pull data/v1.dvc
+dvc pull data/v3.dvc          # or pull data/v2.dvc / check out tag data-v1 and pull data/v1.dvc
 python -m ml.make_datasets    # rebuilds byte-identical files from the UCI snapshot
 ```

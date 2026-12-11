@@ -35,7 +35,7 @@ ct.yml (manual: v1/v2/v3 or rollback) ──► MLflow registry (EC2) ──┘
 | --- | --- |
 | `app/` | FastAPI service: web UI (presets, risk bar, top drivers, what-if), `/predict`, `/predict/explain`, `/model-info`, `/ready`, `/health`, `/metrics` |
 | `ml/` | Data contract, dataset builder, validation, models, quality gates, registry, CT pipeline |
-| `data/*.dvc` | DVC pointers to dataset versions v1 and v2 (the CSVs live on Azure Blob) |
+| `data/*.dvc` | DVC pointers to dataset versions v1, v2 and v3 (the CSVs live on Azure Blob) |
 | `tests/` | pytest suite (fixtures and a throwaway SQLite registry; no credentials needed) |
 | `scripts/` | Smoke test, champion lookup, CI test model |
 | `infra/mlflow/` | Self-hosted MLflow server + Caddy HTTPS (EC2) |
@@ -48,6 +48,21 @@ ct.yml (manual: v1/v2/v3 or rollback) ──► MLflow registry (EC2) ──┘
 2. Open a pull request into `dev`; the checks must pass before merging.
 3. Promote integrated work with a PR `dev` → `staging`, then `staging` → `main`.
 4. Never push directly to `dev`, `staging` or `main`.
+
+## Branch protection
+
+`dev`, `staging` and `main` are protected with the same rule:
+
+| Setting | Value |
+| --- | --- |
+| Changes | Only through a pull request; no direct or force pushes, no branch deletion |
+| Required checks | `checks / tests-and-lint` and `checks / docker-smoke-test` must pass |
+| Up to date | The branch must include the latest target branch before merging |
+| Review | 1 approving review from the other team member |
+
+PR #15 shows a failing PR being blocked: lowering the promotion margin to 0 broke
+`tests/test_policy.py`, so `checks / tests-and-lint` failed and merging was disabled until the
+margin was restored.
 
 ## Workflow triggers
 

@@ -4,7 +4,7 @@ The survey has no time order, so new data arriving in batches is simulated with 
 shuffle: rows are numbered in shuffled order, the last 30,000 form a fixed evaluation set,
 and each version's training set is a growing prefix of the remaining rows.
 
-    python -m ml.make_datasets            # writes data/v1 and data/v2
+    python -m ml.make_datasets            # writes data/v1, data/v2 and data/v3
 """
 
 import argparse
@@ -19,7 +19,7 @@ from ml.schema import COLUMNS, FEATURES, LABEL, ROW_ID
 SOURCE_URL = "https://archive.ics.uci.edu/static/public/891/data.csv"
 SEED = 42
 EVALUATION_ROWS = 30_000
-TRAIN_ROWS = {"v1": 20_000, "v2": 100_000}
+TRAIN_ROWS = {"v1": 20_000, "v2": 100_000, "v3": 150_000}
 
 
 def download(raw_path):
