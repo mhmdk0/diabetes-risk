@@ -37,7 +37,7 @@ def test_bootstrap_reject_and_rollback(local_registry, tmp_path, monkeypatch):
     monkeypatch.setattr(policy, "MIN_ROC_AUC_IMPROVEMENT", 1.0)
     code, decision = run(dataset_version="v2")
     assert code == 0 and decision["decision"] == "retain_rejected"
-    assert decision["champion_after"] == "1" and "reason" in decision
+    assert decision["champion_after"] == "1" and "less than the required 1.0" in decision["reason"]
 
     # Rollback to a version that does not exist fails without moving the alias.
     code, decision = run(rollback="5")

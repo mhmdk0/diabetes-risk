@@ -45,9 +45,20 @@ saw them, and the v2 candidate is trained without them.
 - The candidate is expected to gain about +0.006. More data alone barely helps logistic
   regression (+0.0003), so the gain comes from the model change. A margin of 0.003, half the
   expected gain, accepts a real improvement and rejects noise.
-- For the v2 → v3 release (150,000 rows + `clinical_ensemble`), `python -m ml.dry_run --transition v2-to-v3`
-  evaluates v2 vs v3 on a 10,000-row validation slice drawn from the 50,000 rows v3 adds, again
-  without reading `evaluation.csv`. The quality gates stay fixed beforehand.
+
+The v2 → v3 release (150,000 rows + `clinical_ensemble`) is replayed the same way with
+`python -m ml.dry_run --transition v2-to-v3`: a 10,000-row validation slice is drawn from the
+50,000 rows that v3 adds. The gates were not changed.
+
+| Model | Trained on | Validation ROC-AUC |
+| --- | --- | --- |
+| Gradient boosting (v2 champion) | v2, 100,000 rows | 0.8355 |
+| Gradient boosting | v3 minus validation, 140,000 rows | 0.8368 |
+| Clinical ensemble (v3 candidate) | v3 minus validation, 140,000 rows | **0.8369** |
+
+- The expected gain is only +0.0014, below the 0.003 margin, and almost all of it comes from the
+  extra rows: the ensemble adds 0.0001 over plain gradient boosting on the same data. The dry run
+  therefore predicted that v3 would not be promoted.
 
 ## Runs and decisions
 
@@ -57,7 +68,8 @@ the model, `training-profile.json`, `drift.json`, `decision.json`, and the tags 
 `champion_before` and `champion_after`. Registered model: `diabetes-risk`; production follows
 the alias `champion`, and only versions tagged `approval=approved` can carry it.
 
-All runs below are GitHub Actions runs of **Continuous training** (`ct.yml`) on 2026-12-09.
+All runs below are GitHub Actions runs of **Continuous training** (`ct.yml`) on 2026-12-09, except
+the v3 run on 2026-12-11.
 Evaluation ROC-AUC is measured on the same 30,000 held-out rows.
 
 | Actions run | Operation | Decision | Champion before → after | Evaluation ROC-AUC |
@@ -68,10 +80,13 @@ Evaluation ROC-AUC is measured on the same 30,000 held-out rows.
 | [48398330437](https://github.com/mhmdk0/diabetes-risk/actions/runs/48398330437) | Rollback to 1 | `rolled_back` | 2 → **1** | live service verified on version 1 |
 | [48398655745](https://github.com/mhmdk0/diabetes-risk/actions/runs/48398655745) | Rollback to 9 (does not exist) | `failed`, alias untouched | 1 → 1 | run fails on purpose |
 | [48398992723](https://github.com/mhmdk0/diabetes-risk/actions/runs/48398992723) | Rollback to 2 | `rolled_back` | 1 → **2** | live service verified on version 2 |
+| [48695874764](https://github.com/mhmdk0/diabetes-risk/actions/runs/48695874764) | Pipeline, v3 (new data + `clinical_ensemble`) | `retain_rejected` | 2 → 2 | champion 0.8269, candidate 0.8292 (+0.0023 < 0.003): trained, not promoted |
 
-A candidate that fails a gate is covered by `tests/test_policy.py` and the end-to-end test in
-`tests/test_pipeline.py` (decision `retain_rejected`, reason logged, champion unchanged).
-No feature was flagged for drift between the training and evaluation rows (same population).
+The v3 run shows a candidate failing a gate in production: it was retrained because v3 is newer
+than the champion's data, scored above the 0.80 floor, but improved by less than the margin, so
+no model version was registered and the service was not restarted. The same path is covered by
+`tests/test_policy.py` and `tests/test_pipeline.py`. No feature was flagged for drift in any run
+(training and evaluation rows come from the same population).
 
 ## Current production model
 
@@ -79,3 +94,6 @@ No feature was flagged for drift between the training and evaluation rows (same 
 rows), evaluation ROC-AUC **0.8269**. It is above the 0.80 floor and beats the v1 baseline
 (0.8185) by 0.0084 on the same held-out rows, more than the 0.003 margin set beforehand. The
 dry run had predicted a gain of about +0.006, so the result is consistent with the evidence.
+
+The v3 `clinical_ensemble` candidate (evaluation ROC-AUC 0.8292) did not replace it: its gain of
++0.0023 is below the 0.003 margin, as the v2 → v3 dry run (+0.0014) had predicted.

@@ -86,6 +86,7 @@ def test_index_page_renders_ux_enhancements(ready_client):
         "wi-BMI",
         "wi-PhysActivity",
         "/predict/explain",
+        "window.scrollTo",
         '"high_risk"',
         '"low_risk"',
     ):
