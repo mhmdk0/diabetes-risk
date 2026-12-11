@@ -35,7 +35,7 @@ ct.yml (manual: v1/v2/v3 or rollback) ──► MLflow registry (EC2) ──┘
 | --- | --- |
 | `app/` | FastAPI service: web UI (presets, risk bar, top drivers, what-if), `/predict`, `/predict/explain`, `/model-info`, `/ready`, `/health`, `/metrics` |
 | `ml/` | Data contract, dataset builder, validation, models, quality gates, registry, CT pipeline |
-| `data/*.dvc` | DVC pointers to dataset versions v1 and v2 (the CSVs live on Azure Blob) |
+| `data/*.dvc` | DVC pointers to dataset versions v1, v2 and v3 (the CSVs live on Azure Blob) |
 | `tests/` | pytest suite (fixtures and a throwaway SQLite registry; no credentials needed) |
 | `scripts/` | Smoke test, champion lookup, CI test model |
 | `infra/mlflow/` | Self-hosted MLflow server + Caddy HTTPS (EC2) |
