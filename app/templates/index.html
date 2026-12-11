@@ -485,6 +485,7 @@
   form.addEventListener("input", () => setPresetStatus("Custom answers"));
   form.addEventListener("submit", (event) => {
     event.preventDefault();
+    window.scrollTo({ top: 0, behavior: "smooth" });
     runPrediction(readFormValues(), { isWhatIf: false });
   });
 
