@@ -49,6 +49,21 @@ ct.yml (manual: v1/v2/v3 or rollback) ──► MLflow registry (EC2) ──┘
 3. Promote integrated work with a PR `dev` → `staging`, then `staging` → `main`.
 4. Never push directly to `dev`, `staging` or `main`.
 
+## Branch protection
+
+`dev`, `staging` and `main` are protected with the same rule:
+
+| Setting | Value |
+| --- | --- |
+| Changes | Only through a pull request; no direct or force pushes, no branch deletion |
+| Required checks | `checks / tests-and-lint` and `checks / docker-smoke-test` must pass |
+| Up to date | The branch must include the latest target branch before merging |
+| Review | 1 approving review from the other team member |
+
+PR #15 shows a failing PR being blocked: lowering the promotion margin to 0 broke
+`tests/test_policy.py`, so `checks / tests-and-lint` failed and merging was disabled until the
+margin was restored.
+
 ## Workflow triggers
 
 | Workflow | Trigger | What it does |
