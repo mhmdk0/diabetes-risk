@@ -119,11 +119,13 @@ def run_release(client, name, release, workspace, result):
     result["candidate_model_uri"] = model_uri
     if not policy.passes_promotion(scores["roc_auc"], champion_auc):
         result["decision"] = "retain_rejected" if champion else "bootstrap_rejected"
-        result["reason"] = (
-            f"candidate ROC-AUC {scores['roc_auc']:.4f} did not reach {policy.MIN_ROC_AUC}"
-            + ("" if champion_auc is None
-               else f" with an improvement of at least {policy.MIN_ROC_AUC_IMPROVEMENT} over {champion_auc:.4f}")
-        )
+        if scores["roc_auc"] < policy.MIN_ROC_AUC:
+            result["reason"] = f"candidate ROC-AUC {scores['roc_auc']:.4f} is below the {policy.MIN_ROC_AUC} floor"
+        else:
+            result["reason"] = (
+                f"candidate ROC-AUC {scores['roc_auc']:.4f} improves on the champion's {champion_auc:.4f} by "
+                f"{scores['roc_auc'] - champion_auc:.4f}, less than the required {policy.MIN_ROC_AUC_IMPROVEMENT}"
+            )
         return
 
     target = register_approved(
